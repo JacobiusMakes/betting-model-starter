@@ -1,0 +1,30 @@
+[project]
+name = "betting-model-starter"
+version = "0.1.0"
+description = "Template for building a sports betting model on the ParlayAPI odds API: fetch odds, devig, scan edges, backtest closing line value"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "ParlayAPI team" }]
+keywords = [
+    "sports-betting",
+    "odds-api",
+    "closing-line-value",
+    "backtesting",
+    "devig",
+    "parlay-api",
+]
+dependencies = [
+    "parlay-api>=0.3.2",
+    "requests>=2.28",
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+notebooks = ["jupyterlab>=4.0"]
+
+[project.urls]
+Homepage = "https://github.com/JacobiusMakes/betting-model-starter"
+Documentation = "https://parlay-api.com/docs"
