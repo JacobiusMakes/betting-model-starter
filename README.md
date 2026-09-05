@@ -77,3 +77,7 @@ Read this before you wire a model to a bankroll:
 ## License
 
 MIT. Built by the ParlayAPI team, [parlay-api.com](https://parlay-api.com).
+
+---
+
+Part of the [ParlayAPI](https://parlay-api.com) ecosystem: a real-time sports odds API with a free tier of 1,000 credits per month, no card required. Explore all the tools at [github.com/JacobiusMakes](https://github.com/JacobiusMakes).
