@@ -3,7 +3,7 @@
 A template for building a sports betting model in Python on top of the
 [ParlayAPI](https://parlay-api.com) odds API. Clone it (or hit "Use this
 template" on GitHub), run the notebooks, and you have a working pipeline:
-fetch odds and props across 45+ sportsbooks and sources, devig them into fair
+fetch odds and props across 30+ sportsbooks and sources, devig them into fair
 probabilities, scan for edges, and backtest against historical closing lines.
 
 Built by the ParlayAPI team. MIT licensed.
@@ -35,7 +35,7 @@ shaped fake data and cost nothing.
 - **Free tier: 1,000 credits/month, no card required.** Sign up at
   [parlay-api.com](https://parlay-api.com) and set the key as the
   `PARLAYAPI_KEY` environment variable (or a Colab secret with that name).
-- Live coverage: 45+ sportsbooks and sources, 90+ sports, 4,000+ prop market
+- Live coverage: 30+ sportsbooks and sources, 90+ sports, 4,000+ prop market
   keys in any 24 hours, sub-5-second freshness on the majors.
 - Historical archive behind the closing-odds endpoints: 1.7M+ game closing
   lines back to 2005 and 30M+ player prop closing lines since 2022. Free keys
