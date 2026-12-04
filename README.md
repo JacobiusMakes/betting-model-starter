@@ -1,83 +1,39 @@
-# betting-model-starter
+# NBA prices in Python
 
-A template for building a sports betting model in Python on top of the
-[ParlayAPI](https://parlay-api.com) odds API. Clone it (or hit "Use this
-template" on GitHub), run the notebooks, and you have a working pipeline:
-fetch odds and props across 30+ sportsbooks and sources, devig them into fair
-probabilities, scan for edges, and backtest against historical closing lines.
+Which book shows the best price for the same team? Open the first notebook to compare a fictional NBA money line across bookmakers. In the second, compare an earlier +120 quote with a +105 close, then see what you can learn from a table that contains *only* closing prices.
 
-Built by the ParlayAPI team. MIT licensed.
+| Exercise | What you can run |
+| --- | --- |
+| [1. Compare NBA prices in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/01-fetch-odds.ipynb) | Read a public sandbox board. Match quotes by event ID and team, keep ties for the best price, remove the two-way margin and inspect paired player props. |
+| [2. Compare closing prices in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/02-backtest-clv.ipynb) | Reproduce the +120 example. Compare 240 seeded fictional games across four simulated bookmakers, then plot the differences and hypothetical results. The default run makes zero odds requests. |
+| [Run the Python module](model.py) | Print a summary of a fictional NBA board from your terminal. Import the helpers for line shopping, no-vig probabilities and closing-line calculations. |
 
-## What's inside
+**Try a real game.** [Open the public NBA preview](https://parlay-api.com/try?utm_source=github&utm_medium=model_notebook&utm_campaign=model_price_lab). Pick one team and record the event ID, bookmaker, money line and any supplied market update time. Keep those details together when you compare a later observation.
 
-| File | What it does | Run it |
-|---|---|---|
-| `01-fetch-odds.ipynb` | Fetch game lines and player props, line-shop best prices, devig with the SDK. Runs with **no API key** against the free sandbox. | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/01-fetch-odds.ipynb) |
-| `02-backtest-clv.ipynb` | Closing line value backtest against the historical closing-odds endpoints. Runs without a key on a labeled synthetic sample; pulls real closing lines when `PARLAYAPI_KEY` is set. | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/02-backtest-clv.ipynb) |
-| `model.py` | Starter module: sandbox fetchers, line shopping, edge scanning vs a sharp baseline, quarter-Kelly staking, and CLV helpers, all built on the devig math inside the `parlay-api` SDK. | `python model.py` |
+## Run locally
 
-## Quickstart
+Use Python 3.10 or later. [Create your own copy from this template](https://github.com/JacobiusMakes/betting-model-starter/generate) or clone it.
 
-```bash
+```sh
 git clone https://github.com/JacobiusMakes/betting-model-starter
 cd betting-model-starter
-pip install -r requirements.txt   # or: uv pip install -r requirements.txt
-python model.py                    # keyless demo against the sandbox
-jupyter lab                        # then open 01-fetch-odds.ipynb
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python model.py
 ```
 
-No account is needed to start: everything in notebook 01 and `model.py` runs
-against the keyless `/v1/sandbox/*` endpoints, which serve realistically
-shaped fake data and cost nothing.
+For a local notebook session, install JupyterLab in the same environment and open either notebook.
 
-## Getting real data
+```sh
+python -m pip install jupyterlab
+jupyter lab
+```
 
-- **Free tier: 1,000 credits/month, no card required.** Sign up at
-  [parlay-api.com](https://parlay-api.com) and set the key as the
-  `PARLAYAPI_KEY` environment variable (or a Colab secret with that name).
-- Live coverage: 30+ sportsbooks and sources, 90+ sports, 4,000+ prop market
-  keys in any 24 hours, sub-5-second freshness on the majors.
-- Historical archive behind the closing-odds endpoints: 1.7M+ game closing
-  lines back to 2005 and 30M+ player prop closing lines since 2022. Free keys
-  see the most recent 48 hours; depth scales with tier, see
-  [parlay-api.com/pricing](https://parlay-api.com/pricing).
-- Building an agent instead? Agents can self-register via
-  `POST /v1/agent/signup`, read the agent spec at
-  [/openapi-agent.json](https://parlay-api.com/openapi-agent.json), or use the
-  MCP server: `pip install parlayapi-mcp`.
+## Work with your own data
 
-## Honest expectations
+The first notebook uses generated odds, including fictional player props. For the second notebook, the optional `USE_ARCHIVE` switch makes one authenticated closing-odds request for yesterday’s UTC NBA game date. Each billable call costs 10 credits and can return zero matching rows. Check the [free archive coverage lookup](https://parlay-api.com/historical-coverage) and [current plan terms](https://parlay-api.com/pricing) before enabling it. A saved key alone leaves the notebook on the synthetic example.
 
-Read this before you wire a model to a bankroll:
+A close-to-close comparison tells you how far apart two books finished. Measuring a choice you could have made earlier requires a timestamped quote for the same event, market and side. Results from the seeded exercise are simulated.
 
-- **Most betting models lose.** The closing line on major sports is brutally
-  efficient, the vig means you need about 52.4% against -110 just to break
-  even, and books limit winners.
-- **Short-term profit is noise.** A few hundred bets cannot statistically
-  separate a winning bettor from a losing one. Judging a model by a
-  month of PnL is how bankrolls die.
-- **Closing line value is the metric that matters.** If you consistently beat
-  the closing price, you almost certainly have edge; if you do not, you
-  almost certainly do not, whatever your recent record says. Notebook 02
-  exists to give you that answer after ~300 logged bets instead of after
-  your bankroll.
-- Nothing in this repository is betting advice. It is a measurement toolkit.
-
-## Layout notes
-
-- Notebooks are self-contained (each installs its own dependencies if
-  missing) so the Colab badges work without cloning the repo.
-- `model.py` mirrors the notebook logic as importable functions for when you
-  outgrow notebooks.
-- The devig, odds-conversion, and edge math lives in the
-  [`parlay-api` SDK](https://pypi.org/project/parlay-api/)
-  (`ParlayAPI.devig`, `ParlayAPI.edge`, `ParlayAPI.american_to_implied`, ...),
-  so this template stays thin.
-
-## License
-
-MIT. Built by the ParlayAPI team, [parlay-api.com](https://parlay-api.com).
-
----
-
-Part of the [ParlayAPI](https://parlay-api.com) ecosystem: a real-time sports odds API with a free tier of 1,000 credits per month, no card required. Explore all the tools at [github.com/JacobiusMakes](https://github.com/JacobiusMakes).
+Built by the ParlayAPI team. [MIT license](LICENSE) · [API documentation](https://parlay-api.com/docs) · [Python SDK](https://pypi.org/project/parlay-api/)

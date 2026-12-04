@@ -1,0 +1,41 @@
+name: Notebook examples
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  reader-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Run the closing-price notebook in a fresh kernel
+        if: matrix.python == '3.13'
+        env:
+          MPLBACKEND: Agg
+          PARLAYAPI_KEY: fixture-only
+        run: |
+          python -m pip install nbclient ipykernel
+          python - <<'PY'
+          import nbformat
+          from nbclient import NotebookClient
+
+          notebook = nbformat.read("02-backtest-clv.ipynb", as_version=4)
+          executed = NotebookClient(notebook, kernel_name="python3", timeout=90).execute()
+          output = "".join(
+              item.get("text", "")
+              for cell in executed.cells if cell.cell_type == "code"
+              for item in cell.outputs
+          )
+          assert "960 closing rows from seeded, fictional games" in output
+          assert "240 games with a usable draftkings reference pair" in output
+          PY

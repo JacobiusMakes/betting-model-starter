@@ -286,11 +286,13 @@ def clv(taken_price: int | float, closing_price: int | float,
 def main() -> None:
     print("Fetching keyless sandbox odds from", BASE_URL)
     events = fetch_sandbox_odds("basketball_nba")
-    print(f"{len(events)} events")
-
-    edges = h2h_edges(events, baseline_book="pinnacle", min_edge=0.01)
-    print("\nTop h2h edges vs the pinnacle no-vig baseline "
-          "(sandbox data, illustrative only):")
+    print(f"{len(events)} fictional NBA events")
+    if events:
+        first = events[0]
+        print(f"First matchup: {first['away_team']} @ {first['home_team']}")
+    edges = h2h_edges(events, baseline_book="draftkings", min_edge=0.01)
+    print("\nPrice differences against the DraftKings two-way reference "
+          "(fictional quotes, at least one probability point):")
     for e in edges[:5]:
         stake = kelly_fraction(e["fair_prob"], e["price"])
         print(f"  {e['away_team']} @ {e['home_team']}: {e['outcome']} "
@@ -298,10 +300,10 @@ def main() -> None:
               f"edge {e['edge_pct'] * 100:+.2f} pts, "
               f"quarter-Kelly {stake:.2%} of bankroll")
     if not edges:
-        print("  (no positive edges in this snapshot, rerun for fresh fake odds)")
+        print("  (no comparisons met the threshold in this response)")
 
-    print("\nNext: open 02-backtest-clv.ipynb to test whether a strategy "
-          "like this beats the closing line historically.")
+    print("\nNext: open 02-backtest-clv.ipynb to compare closing prices "
+          "on a seeded synthetic dataset.")
 
 
 if __name__ == "__main__":
