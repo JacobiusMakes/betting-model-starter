@@ -10,6 +10,12 @@ Which book shows the best price for the same team? Open the first notebook to co
 
 **Try a real game.** [Open the public NBA preview](https://parlay-api.com/try?utm_source=github&utm_medium=model_notebook&utm_campaign=model_price_lab). Pick one team and record the event ID, bookmaker, money line and any supplied market update time. Keep those details together when you compare a later observation.
 
+## Read the worked results
+
+[View the executed notebook in Jupyter’s browser reader](https://nbviewer.org/github/JacobiusMakes/betting-model-starter/blob/main/worked/closing-prices-worked.ipynb). The first calculation shows the +120 and +105 comparison. Farther down, 41 simulated book-and-side observations clear the exercise’s threshold. The tables and chart are already filled in.
+
+[Download the same notebook, chart and labelled CSV](https://github.com/JacobiusMakes/betting-model-starter/releases/tag/nba-price-lab-v1) to teach or inspect the example offline.
+
 ## Run locally
 
 Use Python 3.10 or later. [Create your own copy from this template](https://github.com/JacobiusMakes/betting-model-starter/generate) or clone it.
