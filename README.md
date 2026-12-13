@@ -6,9 +6,12 @@ Which book shows the best price for the same team? Open the first notebook to co
 | --- | --- |
 | [1. Compare NBA prices in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/01-fetch-odds.ipynb) | Read a public sandbox board. Match quotes by event ID and team, keep ties for the best price, remove the two-way margin and inspect paired player props. |
 | [2. Compare closing prices in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/02-backtest-clv.ipynb) | Reproduce the +120 example. Compare 240 seeded fictional games across four simulated bookmakers, then plot the differences and hypothetical results. The default run makes zero odds requests. |
+| [3. Remove the margin in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/03-nba-odds-margin.ipynb) | Why can −120 and −105 both give a team 50%? Run the worked example, then compare DraftKings and FanDuel in a saved NBA sample. No key or installation required in Colab. |
 | [Run the Python module](model.py) | Print a summary of a fictional NBA board from your terminal. Import the helpers for line shopping, no-vig probabilities and closing-line calculations. |
 
 **Try a real game.** [Open the public NBA preview](https://parlay-api.com/try?utm_source=github&utm_medium=model_notebook&utm_campaign=model_price_lab). Pick one team and record the event ID, bookmaker, money line and any supplied market update time. Keep those details together when you compare a later observation.
+
+[Read the filled-in example](03-nba-odds-margin.ipynb) or [save a public NBA response](https://jacobiusmakes.github.io/parlayapi-collections/two-books/) as `board.json` for the last cell. The comparison flags games missing one of the two books and shows how far apart the market timestamps are.
 
 ## Read the worked results
 
