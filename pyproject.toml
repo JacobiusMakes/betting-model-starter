@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-notebooks = ["jupyterlab>=4.0"]
+notebooks = ["jupyterlab>=4.0", "scikit-learn>=1.3"]
 
 [project.urls]
 Homepage = "https://github.com/JacobiusMakes/betting-model-starter"
