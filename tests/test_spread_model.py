@@ -27,7 +27,7 @@ class SpreadExample(unittest.TestCase):
                     cls.samples.append((result.getvalue(), expected))
 
     def test_saved_output(self):
-        self.assertEqual(len(self.samples), 5)
+        self.assertEqual(len(self.samples), 6)
         for actual, expected in self.samples:
             self.assertEqual(actual, expected)
 
