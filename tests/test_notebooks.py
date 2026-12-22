@@ -71,6 +71,69 @@ class TestClosingPrices(unittest.TestCase):
         self.assertEqual(len(scope["settled"]), 1)
         self.assertAlmostEqual(scope["settled"].iloc[0].pnl_units, 1.3)
 
+    def test_aliases_restore_cross_book_pairs_and_keep_the_source(self):
+        for key in ("draftkings_an", "draftkings_espn"):
+            scope = self.archive([closing_row(key), closing_row("fanduel_an", home_odds=130)])
+            self.assertEqual(len(scope["settled"]), 1)
+            row = scope["bets"].iloc[0]
+            self.assertEqual((row.book, row.source_key, row.reference_key), ("fanduel", "fanduel_an", key))
+            self.assertEqual(scope["df"].iloc[0].bookmaker, key)
+
+    def test_same_book_never_competes_against_itself(self):
+        ref = closing_row("draftkings")
+        other = closing_row("fanduel", home_odds=130)
+        for rows in ([ref, closing_row("draftkings_an", home_odds=130)],
+                     [ref, closing_row("draftkings_espn"), other],
+                     [ref, other, closing_row("fanduel_an", home_odds=130)],
+                     [ref, closing_row("unlisted_an", home_odds=130)]):
+            with self.subTest(rows=rows):
+                self.assertTrue(self.archive(rows)["bets"].empty)
+
+    def test_archive_plan_boundaries_and_private_links(self):
+        from urllib.parse import parse_qs, urlsplit
+        scope, calls = run_notebook("02-backtest-clv.ipynb", AssertionError)
+        today = dt.date(2026, 12, 22)
+        for days, tier in [(1, "free"), (2, "free"), (3, "starter"), (7, "starter"),
+                           (8, "pro"), (30, "pro"), (31, "business"), (90, "business"),
+                           (91, "enterprise"), (365, "enterprise"), (366, "scale"), (3650, "scale")]:
+            date = (today - dt.timedelta(days=days)).isoformat()
+            chosen, plan, url = scope["plan_date"](date, today)
+            self.assertEqual((chosen, plan), (date, tier))
+            parts = urlsplit(url)
+            self.assertEqual((parts.scheme, parts.netloc, parts.path), ("https", "parlay-api.com", "/signup"))
+            expected = {"utm_source": ["github"], "utm_medium": ["model_notebook"],
+                        "utm_campaign": ["nba_close_date"], "utm_content": [tier]}
+            if tier != "free":
+                expected.update(tier=[tier], billing_interval=["month"])
+            self.assertEqual(parse_qs(parts.query), expected)
+        self.assertEqual(scope["plan_date"](None, today)[0], "2026-12-21")
+        self.assertEqual(scope["plan_date"]("2000-01-01", today)[1:], (None, None))
+        for bad in ("", False, "2026-02-30", "20261221", "2026-12-22", "2026-12-23", "2026-12-20T12:00Z"):
+            with self.assertRaises(ValueError):
+                scope["plan_date"](bad, today)
+        calls.assert_not_called()
+
+    def test_string_switch_cannot_trigger_an_archive_call(self):
+        settings = json.loads((ROOT / "02-backtest-clv.ipynb").read_text())["cells"][3]
+        code = "".join(settings["source"]).replace("USE_ARCHIVE = False", 'USE_ARCHIVE = "False"')
+        with patch("requests.get") as get, self.assertRaises(ValueError):
+            exec(code, {})
+        get.assert_not_called()
+
+    def test_one_explicit_game_date_on_the_wire(self):
+        scope, calls = run_notebook("02-backtest-clv.ipynb", AssertionError)
+        day = (dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=14)).isoformat()
+        scope["ARCHIVE_DATE"] = day
+        with patch.dict(os.environ, {"PARLAYAPI_KEY": "fixture-only"}), \
+                patch("requests.get", return_value=response([])) as get:
+            scope["fetch_archive"]()
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(get.call_args.kwargs["params"]["date"], day)
+            scope["ARCHIVE_DATE"] = "not-a-date"
+            with self.assertRaises(ValueError):
+                scope["fetch_archive"]()
+            self.assertEqual(get.call_count, 1)
+
     def test_empty_archive_completes_without_an_observation(self):
         scope = self.archive([])
         self.assertTrue(scope["baseline"].empty)

@@ -45,7 +45,13 @@ jupyter lab
 
 **Working on spreads?** [Run the fourth notebook](04-nba-spread-model.ipynb) to see why a four-point home win pays at −3.5, pushes at −4 and loses at −4.5. The final cell reads a single NBA spread CSV from the linked Python starter. Run the fictional example first, then use a private local copy for your own snapshot.
 
-The first notebook uses generated odds, including fictional player props. For the second notebook, the optional `USE_ARCHIVE` switch makes one authenticated closing-odds request for yesterday’s UTC NBA game date. Each billable call costs 10 credits and can return zero matching rows. Check the [free archive coverage lookup](https://parlay-api.com/historical-coverage) and [current plan terms](https://parlay-api.com/pricing) before enabling it. A saved key alone leaves the notebook on the synthetic example.
+### How do I get the closing line for an NBA game?
+
+[Open the closing-price notebook](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/02-backtest-clv.ipynb) and set `ARCHIVE_DATE` to your past UTC game date. Leave `USE_ARCHIVE = False` to check the published history window without a key. One page for yesterday and one for 14 days ago each cost 10 credits. Yesterday fits Free. For the older date, Pro is the first listed window that reaches back far enough.
+
+The comparison recognizes `draftkings_an` as DraftKings and keeps the original source names for inspection. If two rows describe the same book and game, both sit out. That keeps a book from competing against itself.
+
+The optional `USE_ARCHIVE` switch makes one authenticated closing-odds request for the selected game date, defaulting to yesterday in UTC. Each billable call costs 10 credits and can return zero matching rows. Check the [free archive coverage lookup](https://parlay-api.com/historical-coverage) and [current plan terms](https://parlay-api.com/pricing) before enabling it. A saved key alone leaves the notebook on the synthetic example.
 
 A close-to-close comparison tells you how far apart two books finished. Measuring a choice you could have made earlier requires a timestamped quote for the same event, market and side. Results from the seeded exercise are simulated.
 
