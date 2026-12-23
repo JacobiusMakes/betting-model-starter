@@ -191,3 +191,36 @@ class TestSandbox(unittest.TestCase):
     def test_invalid_prop_count_is_reported(self):
         with self.assertRaises(ValueError):
             self.board([], {"sport_key": "basketball_nba", "count": 1, "props": []})
+
+    def test_conventional_prop_pairs_are_checked_before_power_devig(self):
+        row = dict(player="Example", bookmaker="book", market_key="player_points",
+                   line=19.5, over_price=105, under_price=-115)
+        updates = [{}, {"under_price": -85}, {"under_price": 95}, {"over_price": None},
+                   {"line": None}, {"player": "  "}, {"sport_key": "other"},
+                   {"over_price": "-110"}, {"over_price": 110.5},
+                   {"over_price": -100, "under_price": 100, "line": 20.5}]
+        data = [dict(row, **change) for change in updates]
+        scope = self.board([], {"sport_key": "basketball_nba", "count": len(data), "props": data})
+        self.assertEqual(list(scope["paired"].line), [19.5, 20.5])
+        self.assertEqual(scope["props"].loc[1, "under_price"], -85)
+        self.assertEqual(len(scope["skipped"]), 8)
+        self.assertEqual(scope["paired"].iloc[1].fair_over, 0.5)
+        self.assertEqual(scope["skipped"].excluded_for.tolist().count("nonstandard price"), 4)
+
+    def test_no_usable_props_keeps_the_budget_available(self):
+        row = dict(player="Example", bookmaker="book", market_key="player_points",
+                   line=19.5, over_price=105, under_price=-85)
+        scope = self.board([], {"sport_key": "basketball_nba", "count": 1, "props": [row]})
+        self.assertTrue(scope["paired"].empty)
+        self.assertEqual((scope["page_count"], scope["credits"], scope["fit"]), (480, 1440, "Starter"))
+
+    def test_prop_budget_counts_partial_intervals_and_multiple_pages(self):
+        budget = self.board([])["prop_budget"]
+        self.assertEqual(budget(10, 10, 1), (240, 720, "Free"))
+        self.assertEqual(budget(5, 10, 2), (960, 2880, "Starter"))
+        self.assertEqual(budget(7, 1, 1), (35, 105, "Free"))
+        self.assertEqual(budget(1, 30, 1), (7200, 21600, "Pro"))
+        self.assertTrue(budget(1, 30, 5)[2].startswith("Above Pro"))
+        for values in ((0, 10, 1), (True, 1, 1), (5, 32, 1), (5, 10, -1), (1, 1, 1.5)):
+            with self.assertRaises(ValueError):
+                budget(*values)

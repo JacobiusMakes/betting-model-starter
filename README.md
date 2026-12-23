@@ -43,6 +43,10 @@ jupyter lab
 
 ## Work with your own data
 
+### How much does it cost to track NBA player props?
+
+[Run the player prop check in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/01-fetch-odds.ipynb#scrollTo=cost-intro). Try five-minute checks for four hours on ten nights. One page per check uses 1,440 credits. Two pages use 2,880. Change the schedule locally, then check a real player's coverage before you collect prices. The preceding exercise shows why the notebook skips a fictional +105 and −85 pair.
+
 **Working on spreads?** [Run the fourth notebook](04-nba-spread-model.ipynb) to see why a four-point home win pays at −3.5, pushes at −4 and loses at −4.5. The final cell reads a single NBA spread CSV from the linked Python starter. Run the fictional example first, then use a private local copy for your own snapshot.
 
 ### How do I get the closing line for an NBA game?
