@@ -9,7 +9,7 @@ Which book shows the best price for the same team? Open the first notebook to co
 | [1. Compare NBA prices in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/01-fetch-odds.ipynb) | Read a public sandbox board. Match quotes by event ID and team, keep ties for the best price, remove the two-way margin and inspect paired player props. |
 | [2. Compare closing prices in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/02-backtest-clv.ipynb) | Reproduce the +120 example. Compare 240 seeded fictional games across four simulated bookmakers, then plot the differences and hypothetical results. The default run makes zero odds requests. |
 | [3. Remove the margin in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/03-nba-odds-margin.ipynb) | Why can −120 and −105 both give a team 50%? Run the worked example, then compare DraftKings and FanDuel in a saved NBA sample. No key or installation required in Colab. |
-| [Run the Python module](model.py) | Print a summary of a fictional NBA board from your terminal. Import the helpers for line shopping, no-vig probabilities and closing-line calculations. |
+| [Run the Python module](model.py) | Print a summary of a fictional NBA board from your terminal. [Check two player props for a game mismatch](#are-you-comparing-the-same-game) before estimating a price difference. |
 
 **Try a real game.** [Open the public NBA preview](https://parlay-api.com/try?utm_source=github&utm_medium=model_notebook&utm_campaign=model_price_lab). Pick one team and record the event ID, bookmaker, money line and any supplied market update time. Keep those details together when you compare a later observation.
 
@@ -42,6 +42,40 @@ jupyter lab
 ```
 
 ## Work with your own data
+
+### Are you comparing the same game?
+
+A player shows up at 15.5 points on both Monday and Wednesday. The price at the second book looks better. Would your model notice the two books were quoting different games?
+
+After the local install above, run this fictional example from the repository directory. It makes no requests.
+
+```python
+from model import prop_edges
+
+monday = dict(
+    sport_key="basketball_nba", canonical_event_id="game-a", period="FULL",
+    player="Alex Example", market_key="player_points", line=15.5,
+    bookmaker="reference", over_price=-110, under_price=-110,
+)
+offer = dict(monday, bookmaker="other", over_price=120, under_price=-140)
+wednesday = dict(offer, canonical_event_id="game-b")
+print(prop_edges([monday, wednesday], baseline_book="reference"))
+for comparison in prop_edges([monday, offer], baseline_book="reference"):
+    print(comparison)
+```
+
+The first comparison returns `[]`. On Monday the reference prices split evenly after removing the margin. The other book’s +120 needs a 45.45% win rate to break even. The difference is **4.55 percentage points** against that reference. Neither price tells you the true probability.
+
+Use one snapshot of flat American odds rows. Match the sport, canonical game ID, period, player, market, line and side. Check player identity, quote times and settlement rules separately. The helper skips missing game IDs, unknown periods, flat-payout fantasy entries and conflicting repeats from one book. The reference needs both prices. Some fictional sandbox rows lack the required identifiers. The older `fair_probs_from_book` dictionary omits a player, market and line combination if it spans multiple games or periods.
+
+[Check NBA player points coverage](https://github.com/JacobiusMakes/parlay-api-python/tree/main/examples/nba-player-points#2-check-the-market-once) with a private key for zero credits. Confirm an actual matching pair before scaling up. One NBA props page per check over three hours on 15 nights, stopping before tipoff, costs:
+
+| Check every | Pages per month | At 3 credits per page | Monthly allowance |
+| --- | ---: | ---: | --- |
+| 10 minutes | 270 | 810 | [Free · 1,000 credits](https://parlay-api.com/signup?utm_source=github&utm_medium=model_example&utm_campaign=prop_game_match&utm_content=ten_minute) |
+| 5 minutes | 540 | 1,620 | [Starter · 20,000 credits](https://parlay-api.com/signup?tier=starter&billing_interval=month&utm_source=github&utm_medium=model_example&utm_campaign=prop_game_match&utm_content=five_minute) |
+
+Two pages per check double the estimate. Count retries and other calls separately. See [current plans](https://parlay-api.com/pricing) or [manage your subscription](https://parlay-api.com/dashboard/billing).
 
 ### How much does it cost to track NBA player props?
 

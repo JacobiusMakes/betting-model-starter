@@ -11,14 +11,16 @@ Usage:
     python model.py            # runs a small demo against the free sandbox
 
     from model import prop_edges, kelly_fraction, clv
-    edges = prop_edges(props_rows, baseline_book="pinnacle")
+    edges = prop_edges(props_rows, baseline_book="your_reference_book")
 
 Built by the ParlayAPI team. Docs: https://parlay-api.com/docs
 """
 
 from __future__ import annotations
 
+import math
 import os
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Iterable
 
@@ -116,7 +118,7 @@ def best_prices(rows: Iterable[dict]) -> dict[tuple, dict]:
 
 @dataclass
 class Edge:
-    """One positive-EV candidate found by scanning a props snapshot."""
+    """A price comparison against a chosen reference in one snapshot."""
 
     player: str
     market: str
@@ -127,61 +129,127 @@ class Edge:
     fair_prob: float     # baseline no-vig probability of that side
     edge_pct: float      # fair_prob minus the implied prob of `price`
 
+    canonical_event_id: str = ""
+    period: str = ""
+    sport_key: str = ""
+
     def __str__(self) -> str:
-        return (f"{self.player} {self.market} {self.side} {self.line} "
+        scope = f"{self.canonical_event_id} {self.period} " if self.canonical_event_id else ""
+        return (f"{scope}{self.player} {self.market} {self.side} {self.line} "
                 f"@ {self.price:+} ({self.book}): fair {self.fair_prob:.1%}, "
                 f"edge {self.edge_pct * 100:+.2f} pts")
 
 
+@dataclass(frozen=True)
+class _Prop:
+    sport: str
+    event: str
+    period: str
+    player: str
+    market: str
+    line: float
+
+
+def _text(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _number(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _american(value):
+    price = _number(value)
+    if price is not None and price.is_integer() and abs(price) >= 100:
+        return int(price)
+    return None
+
+
+def _prop_snapshot(rows):
+    """One pair per sportsbook and selection. A repeated matchup needs its own ID."""
+    groups = defaultdict(lambda: defaultdict(set))
+    for row in rows:
+        if not isinstance(row, dict) or row.get("is_dfs_flat_payout") or row.get("dfs_normalized"):
+            continue
+        book = _text(row.get("bookmaker"))
+        sport = _text(row.get("sport_key"))
+        event = _text(row.get("canonical_event_id"))
+        period = _text(row.get("period"))
+        player = _text(row.get("player") or row.get("player_name"))
+        market = _text(row.get("market_key"))
+        line = _number(row.get("line"))
+        if not all((book, sport, event, period, player, market)) or line is None:
+            continue
+        if period.casefold() in {"unknown", "unspecified", "ambiguous"}:
+            continue
+        key = _Prop(sport, event, period, player, market, line)
+        pair = (_american(row.get("over_price")), _american(row.get("under_price")))
+        groups[key][book].add(pair)
+    # Never pick a winner from conflicting repeats based on input order.
+    for selection, books in groups.items():
+        yield selection, {b: next(iter(pairs)) for b, pairs in books.items() if len(pairs) == 1}
+
+
+def _reference(books, book, method):
+    pair = books.get(book)
+    if pair is None or None in pair:
+        return None
+    return ParlayAPI.devig(*pair, method=method)
+
+
 def fair_probs_from_book(props_rows: list[dict], book: str = "pinnacle",
                          method: str = "power") -> dict[tuple, tuple[float, float]]:
-    """Devig one book's paired props into no-vig probabilities.
+    """Return paired reference probabilities keyed by (player, market, line).
 
-    Returns {(player, market_key, line): (fair_over, fair_under)}.
-    The devig itself is `ParlayAPI.devig` from the SDK; `method="power"`
-    handles skewed pairs better than the multiplicative default.
+    The legacy three-part key cannot distinguish multiple games or periods.
+    Omit collisions across the snapshot. Use prop_edges for scoped comparisons.
     """
-    fair: dict[tuple, tuple[float, float]] = {}
-    for row in props_rows:
-        if row.get("bookmaker") != book:
+    fair = {}
+    seen = set()
+    for selection, books in _prop_snapshot(props_rows):
+        key = (selection.player, selection.market, selection.line)
+        if key in seen:
+            fair.pop(key, None)
             continue
-        over, under = row.get("over_price"), row.get("under_price")
-        if over is None or under is None:
-            continue
-        key = (row["player"], row["market_key"], row["line"])
-        fair[key] = ParlayAPI.devig(over, under, method=method)
+        seen.add(key)
+        pair = _reference(books, book, method)
+        if pair is not None:
+            fair[key] = pair
     return fair
 
 
 def prop_edges(props_rows: list[dict], baseline_book: str = "pinnacle",
                min_edge: float = 0.0, method: str = "power") -> list[Edge]:
-    """Scan every book's props against a sharp baseline book's no-vig line.
+    """Compare matching American prices within a single flat prop snapshot.
 
-    A positive edge means the book is offering a better price than the
-    baseline thinks the outcome is worth. This is the core loop of most
-    top-down betting models: trust a sharp book's devigged probability,
-    then shop everyone else for prices that beat it.
+    Each eligible row needs a sport, canonical game ID, known period, player,
+    market, line and book. A difference depends on the chosen reference.
+    The threshold is a probability fraction (0.01 equals one percentage point).
     """
-    fair = fair_probs_from_book(props_rows, book=baseline_book, method=method)
     edges: list[Edge] = []
-    for row in props_rows:
-        book = row.get("bookmaker")
-        if book == baseline_book:
+    for key, books in _prop_snapshot(props_rows):
+        fair = _reference(books, baseline_book, method)
+        if fair is None:
             continue
-        key = (row.get("player"), row.get("market_key"), row.get("line"))
-        if key not in fair:
-            continue  # only compare identical lines; off-line comparison needs a distribution model
-        fair_over, fair_under = fair[key]
-        for side, fair_p in (("over", fair_over), ("under", fair_under)):
-            price = row.get(f"{side}_price")
-            if price is None:
+        for book, prices in books.items():
+            if book == baseline_book:
                 continue
-            edge_pct = ParlayAPI.edge(price, fair_p)
-            if edge_pct >= min_edge:
-                edges.append(Edge(
-                    player=key[0], market=key[1], line=key[2], side=side,
-                    book=book, price=price, fair_prob=fair_p, edge_pct=edge_pct,
-                ))
+            for side, price, fair_p in zip(("over", "under"), prices, fair):
+                if price is None:
+                    continue
+                difference = ParlayAPI.edge(price, fair_p)
+                if difference >= min_edge:
+                    edges.append(Edge(
+                        player=key.player, market=key.market, line=key.line, side=side,
+                        book=book, price=price, fair_prob=fair_p, edge_pct=difference,
+                        canonical_event_id=key.event, period=key.period, sport_key=key.sport,
+                    ))
     edges.sort(key=lambda e: e.edge_pct, reverse=True)
     return edges
 
