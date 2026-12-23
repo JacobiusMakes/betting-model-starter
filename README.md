@@ -1,5 +1,13 @@
 # NBA prices in Python
 
+**ParlayAPI account:** Free 1,000 credits a month, no card. Starter is $5 a month for 20,000 credits ([all plans](https://parlay-api.com/pricing)).
+
+**First command**, from a clone, no key needed (fictional sandbox games):
+
+```sh
+pip install -r requirements.txt && python3 model.py
+```
+
 **What did a 54–46 record earn?** [Run the NBA spread model in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/04-nba-spread-model.ipynb). Price the same record four ways, then train a separate model on two fictional seasons and test it on a third. [Download the fictional nba_games.csv](https://raw.githubusercontent.com/JacobiusMakes/betting-model-starter/main/examples/fictional/nba_games.csv) if you already have the Python snippet. No API key required.
 
 Which book shows the best price for the same team? Open the first notebook to compare a fictional NBA money line across bookmakers. In the second, compare an earlier +120 quote with a +105 close, then see what you can learn from a table that contains *only* closing prices.
