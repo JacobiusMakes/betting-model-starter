@@ -146,6 +146,14 @@ class TestClosingPrices(unittest.TestCase):
             with self.subTest(rows=rows):
                 self.assertTrue(self.archive(rows)["bets"].empty)
 
+    def test_start_times_minutes_apart_are_one_game(self):
+        ref = closing_row("draftkings")
+        day = ref["game_date"]
+        near = closing_row("fanduel", home_odds=130, commence_time=day + "T18:44:00Z")
+        self.assertEqual(len(self.archive([ref, near])["settled"]), 1)
+        later = closing_row("fanduel", home_odds=130, commence_time=day + "T23:00:00Z")
+        self.assertTrue(self.archive([ref, later])["bets"].empty)
+
     def test_disputed_score_cannot_settle(self):
         scope = self.archive([closing_row("draftkings"), closing_row("fanduel", home_odds=130, away_score=101)])
         self.assertEqual(len(scope["bets"]), 1)

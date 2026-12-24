@@ -65,8 +65,9 @@ def fetch_sandbox_props(sport_key: str = "basketball_nba",
 
 
 def make_client(api_key: str | None = None) -> ParlayAPI:
-    """Live client. Reads PARLAYAPI_KEY from the environment when not passed."""
-    return ParlayAPI(api_key=api_key or os.environ.get("PARLAYAPI_KEY"))
+    """Live client. Reads PARLAYAPI_KEY or PARLAY_API_KEY when no key is passed."""
+    return ParlayAPI(api_key=api_key or os.environ.get("PARLAYAPI_KEY")
+                     or os.environ.get("PARLAY_API_KEY"))
 
 
 # ---------------------------------------------------------------------------
@@ -203,7 +204,7 @@ def _reference(books, book, method):
     return ParlayAPI.devig(*pair, method=method)
 
 
-def fair_probs_from_book(props_rows: list[dict], book: str = "pinnacle",
+def fair_probs_from_book(props_rows: list[dict], book: str = "draftkings",
                          method: str = "power") -> dict[tuple, tuple[float, float]]:
     """Return paired reference probabilities keyed by (player, market, line).
 
@@ -224,7 +225,7 @@ def fair_probs_from_book(props_rows: list[dict], book: str = "pinnacle",
     return fair
 
 
-def prop_edges(props_rows: list[dict], baseline_book: str = "pinnacle",
+def prop_edges(props_rows: list[dict], baseline_book: str = "draftkings",
                min_edge: float = 0.0, method: str = "power") -> list[Edge]:
     """Compare matching American prices within a single flat prop snapshot.
 
@@ -254,9 +255,10 @@ def prop_edges(props_rows: list[dict], baseline_book: str = "pinnacle",
     return edges
 
 
-def h2h_edges(events: list[dict], baseline_book: str = "pinnacle",
+def h2h_edges(events: list[dict], baseline_book: str = "draftkings",
               min_edge: float = 0.0, method: str = "multiplicative") -> list[dict]:
-    """Scan h2h moneylines across books against a sharp baseline book.
+    """Scan h2h moneylines across books against one reference book (DraftKings unless
+    you name another).
 
     Devigs the baseline book's two-way moneyline on each event, then checks
     every other book's price on the same outcome for positive edge.
