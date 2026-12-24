@@ -188,6 +188,12 @@ class TestSandbox(unittest.TestCase):
         self.assertEqual(len(scope["comparison"]), 4)
         self.assertEqual(set(scope["best"].event_id), {"g1", "g2"})
 
+    def test_prop_list_answer_is_read(self):
+        row = dict(player="Example", bookmaker="book", market_key="player_points",
+                   line=19.5, over_price=105, under_price=-115)
+        scope = self.board([], [row])
+        self.assertEqual(list(scope["paired"].line), [19.5])
+
     def test_invalid_prop_count_is_reported(self):
         with self.assertRaises(ValueError):
             self.board([], {"sport_key": "basketball_nba", "count": 1, "props": []})
