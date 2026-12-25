@@ -6,7 +6,7 @@
 
 ```sh
 git clone https://github.com/JacobiusMakes/betting-model-starter && cd betting-model-starter
-python3 -m venv .venv && . .venv/bin/activate && python -m pip install -r requirements.txt && python model.py
+python3 -m venv .venv && . .venv/bin/activate && python -m pip install requests "parlay-api>=0.3.2" && python model.py
 ```
 
 **What did a 54–46 record earn?** [Run the NBA spread model in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/04-nba-spread-model.ipynb). Price the same record four ways, then train a separate model on two fictional seasons and test it on a third. [Download the fictional nba_games.csv](https://raw.githubusercontent.com/JacobiusMakes/betting-model-starter/main/examples/fictional/nba_games.csv) if you already have the Python snippet. No API key required.
@@ -32,12 +32,12 @@ Which book shows the best price for the same team? Open the first notebook to co
 
 ## Run locally
 
-The first command above sets up everything `model.py` needs. To keep your own copy, [create one from this template](https://github.com/JacobiusMakes/betting-model-starter/generate). On Windows, activate the environment with `.venv\Scripts\activate`.
+The first command above installs only the two libraries `model.py` needs. The notebooks and tests use more: `python -m pip install -r requirements.txt`. To keep your own copy, [create one from this template](https://github.com/JacobiusMakes/betting-model-starter/generate). On Windows, activate the environment with `.venv\Scripts\activate`.
 
 For a local notebook session, install JupyterLab in the same environment and open a notebook.
 
 ```sh
-python -m pip install jupyterlab
+python -m pip install -r requirements.txt jupyterlab
 jupyter lab
 ```
 
