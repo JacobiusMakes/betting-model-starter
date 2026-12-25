@@ -11,7 +11,7 @@ class FirstCommandTests(unittest.TestCase):
         first = re.search(r"python -m pip install (.+?) && python model\.py", readme).group(1)
         installed = {re.split(r"[<>=]", part.strip('"'))[0] for part in first.split()}
         source = (ROOT / "model.py").read_text(encoding="utf-8")
-        imported = set(re.findall(r"^(?:from|import) (requests|parlay_api|pandas|numpy|sklearn|matplotlib)",
+        imported = set(re.findall(r"^\s*(?:from|import) (requests|parlay_api|pandas|numpy|sklearn|matplotlib)",
                                   source, re.M))
         self.assertEqual(installed, {name.replace("_", "-") for name in imported})
 
