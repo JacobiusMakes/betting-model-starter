@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 import os
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Any, Iterable
 
@@ -255,41 +255,75 @@ def prop_edges(props_rows: list[dict], baseline_book: str = "draftkings",
     return edges
 
 
+def two_way_quotes(events):
+    """Yield complete two-team markets from a single American-odds response."""
+    def key(row, field):
+        value = row.get(field) if isinstance(row, dict) else None
+        return value.strip() if isinstance(value, str) else ""
+
+    def items(row, field):
+        value = row.get(field)
+        return value if isinstance(value, list) else []
+
+    def valid_price(value):
+        return (isinstance(value, (float, int)) and abs(value) >= 100
+                and (isinstance(value, int) or value.is_integer()))
+
+    # Repeated event IDs can mean two responses were concatenated.
+    ids = Counter(key(event, "id") for event in events)
+    for event in events:
+        event_id = key(event, "id")
+        if not event_id or ids[event_id] != 1:
+            continue
+        teams = {key(event, "home_team"), key(event, "away_team")}
+        if len(teams) != 2 or "" in teams:
+            continue
+        books = items(event, "bookmakers")
+        counts = Counter(key(book, "key") for book in books)
+        for book in books:
+            name = key(book, "key")
+            if not name or counts[name] != 1:
+                continue
+            markets = [m for m in items(book, "markets") if key(m, "key") == "h2h"]
+            if len(markets) != 1:
+                continue
+            sides = items(markets[0], "outcomes")
+            # Check the original market before dropping anything, including a null Draw.
+            if len(sides) != 2 or {key(side, "name") for side in sides} != teams:
+                continue
+            if all(side.get("point") is None and valid_price(side.get("price")) for side in sides):
+                yield event, event_id, name, {key(side, "name"): side["price"] for side in sides}
+
+
 def h2h_edges(events: list[dict], baseline_book: str = "draftkings",
               min_edge: float = 0.0, method: str = "multiplicative") -> list[dict]:
-    """Scan h2h moneylines across books against one reference book (DraftKings unless
-    you name another).
+    """Compare complete two-way American moneylines from one board at a time.
 
-    Devigs the baseline book's two-way moneyline on each event, then checks
-    every other book's price on the same outcome for positive edge.
-    Works on any TOA-shaped event list, including the keyless sandbox.
+    Skip ambiguous IDs, duplicate books or markets, and partial or three-way
+    prices. Feed each new response separately, even for the same game.
     """
-    rows = flatten_game_lines(events)
-    h2h = [r for r in rows if r["market"] == "h2h" and r["price"] is not None]
-
-    # Baseline fair probabilities per (event, outcome)
-    fair: dict[tuple, float] = {}
-    by_event: dict[str, list[dict]] = {}
-    for r in h2h:
-        if r["bookmaker"] == baseline_book:
-            by_event.setdefault(r["event_id"], []).append(r)
-    for event_id, pair in by_event.items():
-        if len(pair) != 2:
-            continue  # need a two-way market to devig; skip three-way here
-        p_a, p_b = ParlayAPI.devig(pair[0]["price"], pair[1]["price"], method=method)
-        fair[(event_id, pair[0]["outcome"])] = p_a
-        fair[(event_id, pair[1]["outcome"])] = p_b
+    boards = defaultdict(dict)
+    for event, event_id, name, prices in two_way_quotes(events):
+        boards[event_id][name] = (event, prices)
 
     edges: list[dict] = []
-    for r in h2h:
-        if r["bookmaker"] == baseline_book:
+    for event_id, books in boards.items():
+        if baseline_book not in books:
             continue
-        fair_p = fair.get((r["event_id"], r["outcome"]))
-        if fair_p is None:
-            continue
-        edge_pct = ParlayAPI.edge(r["price"], fair_p)
-        if edge_pct >= min_edge:
-            edges.append({**r, "fair_prob": fair_p, "edge_pct": edge_pct})
+        _, pair = books[baseline_book]
+        fair = dict(zip(pair, ParlayAPI.devig(*pair.values(), method=method)))
+        for name, (event, prices) in books.items():
+            if name == baseline_book:
+                continue
+            for outcome, price in prices.items():
+                difference = ParlayAPI.edge(price, fair[outcome])
+                if difference >= min_edge:
+                    edges.append(dict(
+                        event_id=event_id, commence_time=event.get("commence_time"),
+                        home_team=event["home_team"], away_team=event["away_team"],
+                        bookmaker=name, market="h2h", outcome=outcome, price=price,
+                        point=None, fair_prob=fair[outcome], edge_pct=difference,
+                    ))
     edges.sort(key=lambda e: e["edge_pct"], reverse=True)
     return edges
 
