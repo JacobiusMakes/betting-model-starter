@@ -13,7 +13,7 @@ python3 -m venv .venv && . .venv/bin/activate && python -m pip install requests 
 
 **What did a 54–46 record earn?** [Run the NBA spread model in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/04-nba-spread-model.ipynb). Price the same record four ways, then train a separate model on two fictional seasons and test it on a third. [Download the fictional nba_games.csv](https://raw.githubusercontent.com/JacobiusMakes/betting-model-starter/main/examples/fictional/nba_games.csv) if you already have the Python snippet. No API key required.
 
-Which book shows the best price for the same team? Open the first notebook to compare a fictional NBA money line across bookmakers. In the second, compare an earlier +120 quote with a +105 close, then see what you can learn from a table that contains *only* closing prices.
+Which book shows the best price for the same team? Open the first notebook to compare a fictional NBA money line across bookmakers. [Can two pulls create a false price gap?](#can-two-pulls-create-a-false-price-gap) See what happens when one book goes missing. In the second, compare an earlier +120 quote with a +105 close, then see what you can learn from a table that contains *only* closing prices.
 
 | Exercise | What you can run |
 | --- | --- |
@@ -44,6 +44,57 @@ jupyter lab
 ```
 
 ## Work with your own data
+
+### Can two pulls create a false price gap?
+
+At 6:00 you saved a two-sided DraftKings moneyline. At 6:10 you saw +120 at
+FanDuel for the home team. The game ID matches. Did either response actually
+show both books?
+
+Run this fictional example after the local install. It uses no API key or credits.
+
+```python
+from model import h2h_edges
+
+def quote(book, home, away):
+    return {"key": book, "markets": [{"key": "h2h", "outcomes": [
+        {"name": "Home", "price": home}, {"name": "Away", "price": away}
+    ]}]}
+
+def game(*books):
+    return {"id": "nba-example", "home_team": "Home", "away_team": "Away",
+            "bookmakers": list(books)}
+
+dk = quote("draftkings", -110, -110)
+fd = quote("fanduel", +120, -135)
+early, late = [game(dk)], [game(fd)]
+assert h2h_edges(early) == h2h_edges(late) == []
+assert h2h_edges(early + late) == []  # repeated game ID
+
+together = h2h_edges([game(dk, fd)])
+print(f"{together[0]['outcome']}: {100 * together[0]['edge_pct']:+.2f} points")
+```
+
+Only the last example prints **Home: +4.55 points**. Removing the margin from
+−110 on both sides gives 50%. At +120 the break-even rate is 45.45%. Subtract
+the two and you have a difference against one book’s estimate. Neither price
+tells you the team's true chance of winning.
+
+Keep the response time with each board and run the comparison separately on
+each pull. Check the market timestamps and settlement rules too. Even two
+quotes in one response can have different ages.
+
+**How many second looks fit?** Say you check the NBA board 20 times a night
+for 30 nights in a billing month. One standard US moneyline request covers
+the available games and books for that sport at one credit per request.
+Count each additional billable pull, even if it still lacks a usable pair.
+
+- 600 scheduled checks leave room for 400 extra checks on [Free with 1,000 credits](https://parlay-api.com/signup?utm_source=github&utm_medium=model_example&utm_campaign=nba_snapshot_pair&utm_content=scheduled).
+- A second look after every check brings the total to 1,200 credits. [Starter at $5 a month](https://parlay-api.com/signup?tier=starter&billing_interval=month&utm_source=github&utm_medium=model_example&utm_campaign=nba_snapshot_pair&utm_content=second_look) includes 20,000.
+
+This assumes no other usage. The example never retries automatically.
+[Compare plans](https://parlay-api.com/pricing) or [check your current subscription](https://parlay-api.com/dashboard/billing).
+
 
 ### Are you comparing the same game?
 
