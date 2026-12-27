@@ -55,6 +55,17 @@ class TestClosingPrices(unittest.TestCase):
         self.assertEqual(len(scope["baseline"]), 240)
         self.assertGreater(len(scope["settled"]), 0)
 
+    def test_two_closing_benchmarks(self):
+        scope, calls = run_notebook("02-backtest-clv.ipynb", AssertionError)
+        calls.assert_not_called()
+        self.assertAlmostEqual(scope["posted_gap"] * 100, 2.44, places=2)
+        self.assertAlmostEqual(scope["adjusted_gap"] * 100, -2.17, places=2)
+        quote = self.archive([closing_row("draftkings"), closing_row("fanduel", home_odds=130)])
+        row = quote["bets"].iloc[0]
+        self.assertAlmostEqual(row.prob_clv_pts, (0.5 - 1 / 2.3) * 100)
+        self.assertAlmostEqual(row.decimal_clv_pct, 15)
+        self.assertAlmostEqual(row.quoted_gap_pct, (2.3 / (1 + 100 / 110) - 1) * 100)
+
     def archive(self, body, status=200):
         def get(url, **kwargs):
             self.assertEqual(url, "https://parlay-api.com/v1/historical/sports/basketball_nba/closing-odds")

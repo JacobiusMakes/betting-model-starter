@@ -327,24 +327,30 @@ def expected_roi(fair_prob: float, american_price: int | float) -> float:
 
 def clv(taken_price: int | float, closing_price: int | float,
         closing_fair_prob: float | None = None) -> dict[str, float]:
-    """Closing line value of one bet.
+    """Compare a recorded price with the posted or no-vig closing benchmark.
 
-    Compares the implied probability of the price you took against the
-    implied probability of the closing price (devigged when you pass
-    `closing_fair_prob`). Positive values mean you beat the close.
+    Pass the closing fair probability of the same selection as a fraction
+    strictly between zero and one to use it for both measures. Omit it to
+    compare with the posted closing quote, including the book's margin.
 
-    Returns:
-        prob_clv: probability points gained (closing implied minus taken implied)
-        decimal_clv_pct: percent improvement in decimal-odds terms
+    prob_clv is a probability difference (0.01 means one percentage point).
+    decimal_clv_pct is a percentage relative to the benchmark decimal price.
     """
     taken_p = ParlayAPI.american_to_implied(taken_price)
-    close_p = (closing_fair_prob if closing_fair_prob is not None
-               else ParlayAPI.american_to_implied(closing_price))
     taken_dec = ParlayAPI.american_to_decimal(taken_price)
-    close_dec = ParlayAPI.american_to_decimal(closing_price)
+    if closing_fair_prob is None:
+        close_p = ParlayAPI.american_to_implied(closing_price)
+        relative_price = taken_dec / ParlayAPI.american_to_decimal(closing_price)
+    else:
+        if (not isinstance(closing_fair_prob, (int, float))
+                or not 0 < closing_fair_prob < 1):
+            raise ValueError("Use a closing probability strictly between 0 and 1.")
+        close_p = closing_fair_prob
+        # The fair decimal price is 1 / close_p.
+        relative_price = taken_dec * close_p
     return {
         "prob_clv": close_p - taken_p,
-        "decimal_clv_pct": (taken_dec / close_dec - 1.0) * 100.0,
+        "decimal_clv_pct": (relative_price - 1.0) * 100.0,
     }
 
 
