@@ -9,6 +9,8 @@ git clone https://github.com/JacobiusMakes/betting-model-starter && cd betting-m
 python3 -m venv .venv && . .venv/bin/activate && python -m pip install requests "parlay-api>=0.3.2" && python model.py
 ```
 
+**You took +100 and the team closed at −105.** [Did you beat the close?](#did-you-beat-the-close-after-removing-the-margin) Run the example offline, then price a 20-night NBA tracker.
+
 **What did a 54–46 record earn?** [Run the NBA spread model in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/04-nba-spread-model.ipynb). Price the same record four ways, then train a separate model on two fictional seasons and test it on a third. [Download the fictional nba_games.csv](https://raw.githubusercontent.com/JacobiusMakes/betting-model-starter/main/examples/fictional/nba_games.csv) if you already have the Python snippet. No API key required.
 
 Which book shows the best price for the same team? Open the first notebook to compare a fictional NBA money line across bookmakers. In the second, compare an earlier +120 quote with a +105 close, then see what you can learn from a table that contains *only* closing prices.
@@ -82,6 +84,52 @@ Two pages per check double the estimate. Count retries and other calls separatel
 [Run the player prop check in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/01-fetch-odds.ipynb#scrollTo=cost-intro). Try five-minute checks for four hours on ten nights. One page per check uses 1,440 credits. Two pages use 2,880. Change the schedule locally, then check a real player's coverage before you collect prices.
 
 **Working on spreads?** [Run the fourth notebook](04-nba-spread-model.ipynb) to see why a four-point home win pays at −3.5, pushes at −4 and loses at −4.5. The final cell reads a single NBA spread CSV from the linked Python starter. Run the fictional example first, then use a private local copy for your own snapshot.
+
+### Did you beat the close after removing the margin?
+
+You took +100 before tipoff. Your team closed at −105 and the opponent at −115.
+The posted price says you beat the close. Take the sportsbook’s margin out of
+that two-way market and the answer flips.
+
+Run this fictional example in the cloned project after the first install.
+It makes no requests.
+
+```python
+from model import clv
+from parlay_api import ParlayAPI
+
+fair, _ = ParlayAPI.devig(-105, -115, method="multiplicative")
+for label, probability in [("Posted", None), ("No vig", fair)]:
+    result = clv(100, -105, closing_fair_prob=probability)
+    points = 100 * result["prob_clv"]
+    print(f"{label}: {points:+.2f} points, {result['decimal_clv_pct']:+.2f}% price gap")
+```
+
+The +100 entry needs 50% to break even. The posted −105 implies 51.22%.
+Dividing that probability by the sum of both sides’ implied probabilities
+gives 48.92%. The **+2.44%** gap against the posted payout becomes **−2.17%**
+against the adjusted payout. Both percentages compare decimal prices including
+stake. Neither tells you who won or whether the estimate was accurate.
+
+**Updating an older copy?** With a fair probability, earlier versions of
+`clv` still used the posted close for the decimal gap. Both fields now use
+the selected benchmark. Omit the probability to reproduce the posted comparison.
+
+**Budget an NBA tracker.** Save one US moneyline board every five minutes for
+three hours on 20 nights. That’s 720 requests at one credit each. Budget one
+closing-odds page with results per game date at ten credits each. The same
+**920 credits** can require different plans depending on when you retrieve each close.
+
+- The next day fits the 48-hour window. [Free with 1,000 credits](https://parlay-api.com/signup?utm_source=github&utm_medium=model_example&utm_campaign=nba_clv_basis&utm_content=next_day).
+- Four days later fits seven days. [Starter at $5 a month](https://parlay-api.com/signup?tier=starter&billing_interval=month&utm_source=github&utm_medium=model_example&utm_campaign=nba_clv_basis&utm_content=four_days).
+- Fourteen days later fits 30 days. [Pro at $20 a month](https://parlay-api.com/signup?tier=pro&billing_interval=month&utm_source=github&utm_medium=model_example&utm_campaign=nba_clv_basis&utm_content=two_weeks).
+
+Assumes 20 distinct UTC game dates and all calls in one billing period.
+Allow for retries, extra pages and other usage. [Check archive coverage](https://parlay-api.com/historical-coverage)
+and verify your exact game, book, side and settlement rules. Keep a timestamped
+record of the earlier price. A closing row alone can’t recreate it.
+[Check an existing subscription](https://parlay-api.com/dashboard/billing).
+
 
 ### How do I get the closing line for an NBA game?
 
