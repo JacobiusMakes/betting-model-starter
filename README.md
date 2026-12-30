@@ -9,6 +9,19 @@ git clone https://github.com/JacobiusMakes/betting-model-starter && cd betting-m
 python3 -m venv .venv && . .venv/bin/activate && python -m pip install requests "parlay-api>=0.3.2" && python model.py
 ```
 
+**How often do both books have a price?** After setup, pick a league and run one command.
+
+```sh
+python model.py --preview nba
+python model.py --preview nhl
+```
+
+Each command makes one public request with no key or credit charge. In up to five games, count how many have a complete two-team money line from both FanDuel and BetRivers. The first match includes both prices at each book and the available market timestamps. Check those times before interpreting a difference. Supplemental rows marked `topped_up` are excluded. This sample can miss games or books.
+
+For a monthly tracker, 20 four-hour nights at five-minute intervals use 960 credits on the standard odds route. At one minute, that becomes 4,800. The example prints the matching Free and Starter options after a successful comparison. Both estimates assume one league, one US region, one market and no extra calls. Running these commands starts no tracker.
+
+**Hockey in Canada** · [Check an NHL sample](https://parlay-api.com/tools/nhl-odds-canada?utm_source=github&utm_medium=model_readme&utm_campaign=starter_nhl_en) · [Vérifier les cotes de la LNH en français](https://parlay-api.com/tools/cotes-lnh?utm_source=github&utm_medium=model_readme&utm_campaign=starter_lnh_fr)
+
 **You took +100 and the team closed at −105.** [Did you beat the close?](#did-you-beat-the-close-after-removing-the-margin) Run the example offline, then price a 20-night NBA tracker.
 
 **What did a 54–46 record earn?** [Run the NBA spread model in Colab](https://colab.research.google.com/github/JacobiusMakes/betting-model-starter/blob/main/04-nba-spread-model.ipynb). Price the same record four ways, then train a separate model on two fictional seasons and test it on a third. [Download the fictional nba_games.csv](https://raw.githubusercontent.com/JacobiusMakes/betting-model-starter/main/examples/fictional/nba_games.csv) if you already have the Python snippet. No API key required.

@@ -18,6 +18,7 @@ Built by the ParlayAPI team. Docs: https://parlay-api.com/docs
 
 from __future__ import annotations
 
+import argparse
 import math
 import os
 from collections import Counter, defaultdict
@@ -393,6 +394,80 @@ def clv(taken_price: int | float, closing_price: int | float,
 # ---------------------------------------------------------------------------
 
 
+PREVIEWS = {"nba": "basketball_nba", "nhl": "icehockey_nhl"}
+PAIR = ("fanduel", "betrivers")
+
+
+def _paired_games(events):
+    """Keep the existing two-way validation and read only market-level clocks."""
+    games = defaultdict(dict)
+    for event, event_id, book, prices in two_way_quotes(events):
+        if book not in PAIR:
+            continue
+        row = next(b for b in event["bookmakers"]
+                   if isinstance(b, dict) and _text(b.get("key")) == book)
+        if row.get("topped_up"):
+            continue
+        market = next(m for m in row["markets"]
+                      if isinstance(m, dict) and _text(m.get("key")) == "h2h")
+        clock = _text(market.get("last_update")) or "unknown"
+        if all(s.isprintable() for s in (event_id, *prices, clock)):
+            games[event_id][book] = (prices, clock)
+    return {eid: quotes for eid, quotes in games.items() if len(quotes) == len(PAIR)}
+
+
+def preview(league: str) -> int:
+    """One opt-in public request. Never use the account client or retry."""
+    sport = PREVIEWS[league]
+    try:
+        with requests.Session() as session:
+            session.trust_env = False  # Skip local netrc credentials.
+            response = session.get(f"{BASE_URL}/v1/try/{sport}/odds",
+                                   timeout=10, allow_redirects=False)
+            if response.status_code != 200:
+                print(f"Preview unavailable (HTTP {response.status_code}). No retries.")
+                return 1
+            data = response.json()
+    except (requests.RequestException, ValueError):
+        print("Could not read the public preview. No retries.")
+        return 1
+
+    events = data.get("events") if isinstance(data, dict) else None
+    if (not isinstance(events, list) or len(events) > 5 or data.get("sport_key") != sport
+            or type(data.get("events_returned")) is not int or data["events_returned"] != len(events)
+            or any(not isinstance(e, dict) or e.get("sport_key") != sport
+                   or not isinstance(e.get("bookmakers"), list) for e in events)):
+        print("Unexpected preview format. Coverage unknown.")
+        return 1
+    if not events:
+        print(f"The {league.upper()} preview returned zero games.")
+        return 0
+
+    games = _paired_games(events)
+    print(f"{league.upper()} sample: {len(games)} of {len(events)} games have complete "
+          "FanDuel and BetRivers money lines after excluding supplemental rows.")
+    if not games:
+        print("No matching pair in this sample. Check your market before budgeting.")
+        return 0
+    eid, books = next(iter(games.items()))
+    print(f"First match {eid} | American odds | market timestamps can differ")
+    for book in PAIR:
+        prices, clock = books[book]
+        sides = " / ".join(f"{team} {int(prices[team]):+d}" for team in sorted(prices))
+        print(f"  {book}: {sides} | market update {clock}")
+
+    print("\nThis public check used no credits. A separate standard odds request "
+          "for one sport, one US region and money lines costs one credit.")
+    print("20 nights x 4 hours, one request per interval, no extras or retries:")
+    campaign = f"utm_source=github&utm_medium=model_cli&utm_campaign=cli_{league}_board"
+    print(f"  Every 5 minutes: 960 credits. Free (1,000/month)\n"
+          f"  {BASE_URL}/signup?{campaign}&utm_content=five_min")
+    print(f"  Every minute: 4,800 credits. Starter (20,000/month)\n"
+          f"  {BASE_URL}/signup?tier=starter&billing_interval=month&{campaign}&utm_content=one_min")
+    print(f"Check current prices and limits: {BASE_URL}/pricing")
+    return 0
+
+
 def main() -> None:
     print("Fetching keyless sandbox odds from", BASE_URL)
     events = fetch_sandbox_odds("basketball_nba")
@@ -416,5 +491,14 @@ def main() -> None:
           "on a seeded synthetic dataset.")
 
 
+    print("Or check a public sample without a key: python model.py --preview nba "
+          "or python model.py --preview nhl")
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run the fictional NBA demo or check two books.")
+    parser.add_argument("--preview", choices=PREVIEWS, help="request one public sample")
+    args = parser.parse_args()
+    if args.preview:
+        raise SystemExit(preview(args.preview))
     main()
