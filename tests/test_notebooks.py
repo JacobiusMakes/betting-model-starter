@@ -177,6 +177,80 @@ class TestClosingPrices(unittest.TestCase):
             with self.subTest(body=body, status=status), self.assertRaises((ValueError, RuntimeError)):
                 self.archive(body, status)
 
+    def test_reruns_cannot_reuse_old_prices_or_reports(self):
+        name = "02-backtest-clv.ipynb"
+        cells = json.loads((ROOT / name).read_text())["cells"]
+        def code(i):
+            return "".join(cells[i]["source"])
+
+        for step in ("settings", "refusal", "new page"):
+            with self.subTest(step=step), contextlib.redirect_stdout(io.StringIO()):
+                scope, _ = run_notebook(name, AssertionError)
+                scope["USE_ARCHIVE"] = True
+                if step == "settings":
+                    with self.assertRaises(ValueError):
+                        exec(code(3).replace("ARCHIVE_DATE = None", 'ARCHIVE_DATE = "bad"'), scope)
+                else:
+                    reply = response([], 403 if step == "refusal" else 200)
+                    with patch.dict(os.environ, {"PARLAYAPI_KEY": "fixture-only"}), \
+                            patch("requests.get", return_value=reply) as get:
+                        if step == "refusal":
+                            with self.assertRaises(RuntimeError):
+                                exec(code(5), scope)
+                        else:
+                            exec(code(5), scope)
+                            self.assertTrue(scope["df"].empty)
+                        get.assert_called_once()
+                if step != "new page":
+                    self.assertIsNone(scope["df"])
+                    self.assertIsNone(scope["DATA_SOURCE"])
+                    with self.assertRaises(RuntimeError):
+                        exec(code(7), scope)
+                for key in ("eligible", "baseline", "soft", "bets", "settled", "order"):
+                    self.assertIsNone(scope[key])
+                for index in (9, 11, 12):
+                    with self.assertRaises(RuntimeError):
+                        exec(code(index), scope)
+
+    def test_actionable_refusals_without_echo_or_retry(self):
+        scope, _ = run_notebook("02-backtest-clv.ipynb", AssertionError)
+        for result, hint, campaign in [
+            (response({"detail": {"error": "HISTORICAL_LIMIT"}}, 403), "recent", "nba_close_window"),
+            (response({"error": "CREDIT_LIMIT_REACHED"}, 403), "balance", "nba_close_balance"),
+            (response({"detail": {"error": "OUT_OF_USAGE_CREDITS"}}, 403), "balance", "nba_close_balance"),
+            (response({"detail": {"error": ["fixture-only"]}}, 403), "403", None),
+            (response({"detail": {"error": "INSUFFICIENT_CREDITS"}}, 403), "balance", "nba_close_balance"),
+            (response({"detail": "fixture-only"}, 403), "403", None),
+            (response({}, 429), "Retry-After", None),
+            (requests.Timeout("fixture-only"), "incomplete", None),
+        ]:
+            with self.subTest(hint=hint), patch.dict(os.environ, {"PARLAYAPI_KEY": "fixture-only"}), \
+                    patch("requests.get", side_effect=[result]) as get, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                with self.assertRaises(RuntimeError) as err:
+                    scope["fetch_archive"]()
+                get.assert_called_once()
+                text = str(err.exception) + out.getvalue()
+                self.assertIn(hint, text)
+                self.assertNotIn("fixture-only", text)
+                if campaign:
+                    self.assertIn("utm_campaign=" + campaign, text)
+                    self.assertIn("https://parlay-api.com/upgrade", text)
+                else:
+                    self.assertNotIn("/upgrade", text)
+
+    def test_report_charge_only_from_valid_header(self):
+        scope, _ = run_notebook("02-backtest-clv.ipynb", AssertionError)
+        for value, expected in (("10", "10"), ("0", "0"), ("fixture-only", "unknown"), (None, "unknown")):
+            reply = response([closing_row("draftkings")])
+            if value is not None:
+                reply.headers["X-Requests-Last"] = value
+            with patch.dict(os.environ, {"PARLAYAPI_KEY": "fixture-only"}), \
+                    patch("requests.get", return_value=reply), contextlib.redirect_stdout(io.StringIO()) as out:
+                scope["fetch_archive"]()
+                self.assertIn("Credits charged for this request: " + expected, out.getvalue())
+                self.assertNotIn("fixture-only", out.getvalue())
+
 
 class TestSandbox(unittest.TestCase):
     def board(self, events, props=None):
